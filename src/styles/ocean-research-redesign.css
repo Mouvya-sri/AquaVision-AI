@@ -1,0 +1,403 @@
+/* AquaSentinel — Ocean Research Lab visual system
+   Presentation-only stylesheet. Application behaviour and API contracts stay untouched. */
+:root {
+  --ocean-ink: #092c35;
+  --ocean-deep: #0b3b43;
+  --ocean-teal: #145c61;
+  --ocean-mint: #b9e4d5;
+  --ocean-mist: #e9f0e9;
+  --ocean-paper: #f5f7f1;
+  --ocean-coral: #ed8966;
+  --ocean-muted: #6e8581;
+  --ocean-line: #d9e4dc;
+  --ocean-shadow: 0 18px 50px rgba(9, 44, 53, .09);
+}
+
+body { background: var(--ocean-paper); color: var(--ocean-ink); }
+::selection { background: var(--ocean-mint); color: var(--ocean-ink); }
+
+/* Public website: warm research-journal canvas with a photographic reef hero. */
+.aquasentinel-site {
+  --bg: var(--ocean-paper);
+  --panel: #fff;
+  --cyan: var(--ocean-teal);
+  --muted: var(--ocean-muted);
+  --line: var(--ocean-line);
+  color: var(--ocean-ink);
+  background: var(--ocean-paper);
+}
+.aquasentinel-site .site-header {
+  background: rgba(245,247,241,.9);
+  border-bottom: 1px solid rgba(9,44,53,.09);
+  backdrop-filter: blur(18px);
+}
+.aquasentinel-site .nav-shell { height: 76px; }
+.aquasentinel-site .brand-mark { background: var(--ocean-ink); border: 0; box-shadow: none; }
+.aquasentinel-site .brand-mark span { background: var(--ocean-mint); }
+.aquasentinel-site .brand-name { color: var(--ocean-ink); }
+.aquasentinel-site .brand-name > span { color: var(--ocean-teal); }
+.aquasentinel-site .brand-name small { color: #80938b; }
+.aquasentinel-site .nav-links { color: #526b65; }
+.aquasentinel-site .nav-links > a:not(.button):hover,
+.aquasentinel-site .text-link:hover,
+.aquasentinel-site .underlined-link:hover { color: var(--ocean-coral); }
+.aquasentinel-site .button {
+  color: #fff; background: var(--ocean-teal); border-color: var(--ocean-teal);
+  border-radius: 999px; min-height: 48px; padding-inline: 23px;
+  box-shadow: 0 8px 22px rgba(20,92,97,.16);
+}
+.aquasentinel-site .button:hover { color: var(--ocean-ink); background: var(--ocean-mint); border-color: var(--ocean-mint); }
+.aquasentinel-site .button-small { min-height: 39px; }
+.aquasentinel-site .nav-login { color: var(--ocean-ink); }
+.aquasentinel-site .hero {
+  width: min(1280px, calc(100% - 64px)); min-height: 690px;
+  grid-template-columns: .82fr 1.18fr; gap: 38px; padding-top: 78px; padding-bottom: 85px;
+}
+.aquasentinel-site .hero-copy { padding: 24px 0 30px; }
+.aquasentinel-site .eyebrow,
+.aquasentinel-site .section-kicker { color: var(--ocean-teal); letter-spacing: 1.7px; }
+.aquasentinel-site .eyebrow > span { background: var(--ocean-coral); box-shadow: 0 0 0 5px rgba(237,137,102,.13); }
+.aquasentinel-site .hero h1,
+.aquasentinel-site .about-content h2,
+.aquasentinel-site .features-heading h2,
+.aquasentinel-site .steps-heading h2,
+.aquasentinel-site .cta-section h2 {
+  color: var(--ocean-ink); font-family: Manrope, sans-serif;
+  font-weight: 800; letter-spacing: -3.8px; line-height: 1.02;
+}
+.aquasentinel-site h1 em,
+.aquasentinel-site h2 em { color: var(--ocean-teal); }
+.aquasentinel-site .hero-description { color: #627873; font-size: 15px; line-height: 1.85; max-width: 430px; }
+.aquasentinel-site .hero-actions { gap: 22px; }
+.aquasentinel-site .text-link { color: #45635d; }
+.aquasentinel-site .text-link span { color: var(--ocean-coral); }
+.aquasentinel-site .hero-note { color: #8ca099; margin-top: 58px; }
+.aquasentinel-site .note-line { background: var(--ocean-coral); }
+.aquasentinel-site .hero-art { padding: 25px 0 30px 8px; }
+.aquasentinel-site .art-glow { background: #a8d8c7; opacity: .36; filter: blur(95px); }
+.aquasentinel-site .art-orbit { border-color: rgba(20,92,97,.13); }
+.aquasentinel-site .art-label { color: #66817a; }
+.aquasentinel-site .visual-frame {
+  padding: 13px; border: 1px solid rgba(9,44,53,.13); border-radius: 22px;
+  background: rgba(255,255,255,.91); box-shadow: 0 32px 80px rgba(9,44,53,.18);
+  transform: perspective(1100px) rotateY(-3deg) rotateX(1deg);
+  animation: reef-arrive .9s cubic-bezier(.2,.75,.25,1) both;
+}
+.aquasentinel-site .visual-topline,
+.aquasentinel-site .visual-caption { color: #637c75; }
+.aquasentinel-site .visual-tag,
+.aquasentinel-site .caption-coordinates { color: #91a59b; }
+.aquasentinel-site .comparison {
+  height: clamp(270px, 31vw, 390px); border-radius: 13px;
+  background: #0b3b43 url('/aquasentinel-reef.png') center 52% / cover no-repeat;
+}
+.aquasentinel-site .reef-scene { background: transparent; }
+.aquasentinel-site .reef-after,
+.aquasentinel-site .reef-before {
+  background: url('/aquasentinel-reef.png') center 52% / cover no-repeat;
+  filter: saturate(1.13) contrast(1.05);
+}
+.aquasentinel-site .reef-before { filter: saturate(.38) contrast(.78) brightness(.78); }
+.aquasentinel-site .haze { background: rgba(184,205,193,.26); backdrop-filter: blur(1.5px); }
+.aquasentinel-site .sun-rays,
+.aquasentinel-site .fish,
+.aquasentinel-site .coral,
+.aquasentinel-site .sea-floor { display: none; }
+.aquasentinel-site .compare-label { background: rgba(9,44,53,.76); border-radius: 5px; letter-spacing: 1.3px; }
+.aquasentinel-site .compare-line { width: 2px; box-shadow: 0 0 12px rgba(255,255,255,.5); }
+.aquasentinel-site .compare-line span { color: var(--ocean-ink); background: #fff; box-shadow: 0 4px 14px #092c3540; }
+.aquasentinel-site .compare-control { color: #728981; }
+.aquasentinel-site .compare-control input { accent-color: var(--ocean-coral); }
+.aquasentinel-site .visual-caption { border-color: #e5ece6; }
+.aquasentinel-site .art-index { color: var(--ocean-teal); }
+.aquasentinel-site .scroll-cue { color: #7d958c; }
+.aquasentinel-site .scroll-cue span { background: var(--ocean-coral); }
+.aquasentinel-site .about-section { border-top-color: var(--ocean-line); padding-top: 105px; }
+.aquasentinel-site .about-content { gap: 70px; }
+.aquasentinel-site .about-text p,
+.aquasentinel-site .features-heading > p,
+.aquasentinel-site .steps-heading > p { color: #667d75; line-height: 1.9; }
+.aquasentinel-site .underlined-link { color: var(--ocean-teal); border-color: var(--ocean-coral); }
+.aquasentinel-site .mission-strip { border-color: var(--ocean-line); color: #82958d; }
+.aquasentinel-site .strip-symbol { color: var(--ocean-coral); }
+.aquasentinel-site .features-section { background: #eaf1e9; border-block: 1px solid #dce7dd; padding: 105px 0; }
+.aquasentinel-site .feature-card {
+  background: rgba(255,255,255,.78); border: 1px solid #dce7dd; border-radius: 17px;
+  padding: 27px; box-shadow: 0 10px 28px rgba(9,44,53,.035);
+}
+.aquasentinel-site .feature-card:hover { transform: translateY(-7px); box-shadow: var(--ocean-shadow); border-color: #b7d4c7; }
+.aquasentinel-site .feature-card-top > span:first-child { color: #94a69c; }
+.aquasentinel-site .feature-icon { color: var(--ocean-coral); background: #fff0e9; border-radius: 12px; }
+.aquasentinel-site .feature-card h3 { color: var(--ocean-ink); }
+.aquasentinel-site .feature-card p { color: #71857d; }
+.aquasentinel-site .feature-rule { background: var(--ocean-mint); }
+.aquasentinel-site .steps-section { padding-top: 110px; padding-bottom: 110px; }
+.aquasentinel-site .step-number { color: var(--ocean-coral); }
+.aquasentinel-site .step-connector { background: #c8d9cf; }
+.aquasentinel-site .step h3 { color: var(--ocean-ink); }
+.aquasentinel-site .step p { color: #72877e; }
+.aquasentinel-site .cta-section {
+  border-radius: 28px; background: linear-gradient(120deg, #092c35 0%, #145c61 100%);
+  box-shadow: 0 28px 65px rgba(9,44,53,.17); padding: 76px 30px; margin-bottom: 55px;
+}
+.aquasentinel-site .cta-section .section-kicker { color: var(--ocean-mint); }
+.aquasentinel-site .cta-section h2,
+.aquasentinel-site .cta-section h2 em { color: #f4f8f1; }
+.aquasentinel-site .cta-section h2 em { color: var(--ocean-mint); }
+.aquasentinel-site .cta-section > p { color: #c3d8d0; }
+.aquasentinel-site .cta-section .button-light { color: var(--ocean-ink); background: var(--ocean-mint); border-color: var(--ocean-mint); }
+.aquasentinel-site .cta-orb { background: radial-gradient(circle, rgba(185,228,213,.22), transparent 68%); }
+.aquasentinel-site .cta-watermark { color: rgba(255,255,255,.14); }
+.aquasentinel-site .footer { border-color: var(--ocean-line); color: #81958c; }
+.aquasentinel-site .footer .brand-name { color: var(--ocean-ink); }
+.aquasentinel-site .footer .brand-name small { color: #81958c; }
+.aquasentinel-site .copyright { color: #91a39a; }
+
+/* Authentication pages share the same visual language, without changing form behaviour. */
+.aquasentinel-site .auth-page {
+  min-height: calc(100vh - 76px); padding: 70px 24px;
+  background: linear-gradient(110deg, rgba(9,44,53,.93), rgba(9,44,53,.72)), url('/aquasentinel-reef.png') center / cover fixed;
+}
+.aquasentinel-site .auth-card {
+  color: var(--ocean-ink); background: rgba(250,252,247,.96); border: 1px solid rgba(255,255,255,.7);
+  border-radius: 24px; box-shadow: 0 30px 90px rgba(0,20,25,.3); backdrop-filter: blur(16px);
+}
+.aquasentinel-site .auth-title { color: var(--ocean-ink); }
+.aquasentinel-site .auth-title em { color: var(--ocean-teal); }
+.aquasentinel-site .auth-subtitle { color: #71857d; }
+.aquasentinel-site .auth-label { color: #526c63; }
+.aquasentinel-site .auth-input { color: var(--ocean-ink); background: #fff; border-color: #d5e2d8; border-radius: 10px; }
+.aquasentinel-site .auth-input:focus { border-color: var(--ocean-teal); box-shadow: 0 0 0 3px rgba(20,92,97,.1); }
+.aquasentinel-site .auth-submit { color: #fff; background: var(--ocean-teal); border-radius: 999px; }
+.aquasentinel-site .auth-inline-link { color: var(--ocean-teal); }
+.aquasentinel-site .auth-footer-note { color: #84958c; }
+.aquasentinel-site .section-kicker { color: var(--ocean-teal); }
+
+/* Workspace: deep green navigation rail + light, legible research-console surfaces. */
+.app-shell {
+  --bg: #f5f7f1; --panel: #fff; --panel-2: #edf3ed; --line: #dce6dd;
+  --muted: #71877e; --text: #173d40; --teal: #145c61; --teal-dark: #d9eee5;
+  --blue: #4c8d9a; --purple: #887bb4; --amber: #c9874c;
+  color: var(--ocean-ink); background: var(--ocean-paper);
+  background-image: radial-gradient(ellipse at 90% 0%, rgba(185,228,213,.28), transparent 36%);
+}
+.app-shell .sidebar {
+  width: 250px; padding: 27px 16px 18px; color: #e9f2e9;
+  background: linear-gradient(180deg, #092c35 0%, #10464b 100%);
+  border-right: 0; box-shadow: 12px 0 38px rgba(9,44,53,.07);
+}
+.app-shell .brand { padding-bottom: 31px; }
+.app-shell .brand-mark { color: var(--ocean-ink); background: var(--ocean-mint); box-shadow: 0 8px 22px rgba(0,0,0,.15); }
+.app-shell .brand-name { color: #f4f7ef; }
+.app-shell .brand-name span { color: var(--ocean-mint); }
+.app-shell .brand-caption { color: #9dbab0; }
+.app-shell .workspace-pill { color: #d4e4dc; background: rgba(255,255,255,.075); border-color: rgba(226,245,234,.17); border-radius: 10px; }
+.app-shell .workspace-pill svg { color: #9ab9ad; }
+.app-shell .live-dot { background: #a8dfc4; box-shadow: 0 0 0 3px rgba(168,223,196,.13); }
+.app-shell .nav-label, .app-shell .eyebrow { color: #8eafa2; }
+.app-shell .nav-item { color: #b4ccc1; border-radius: 10px; padding: 12px 13px; transition: background .2s, color .2s, transform .2s; }
+.app-shell .nav-item:hover { color: #fff; background: rgba(255,255,255,.09); transform: translateX(2px); }
+.app-shell .nav-item.active { color: #fff; background: rgba(185,228,213,.16); box-shadow: inset 3px 0 var(--ocean-coral); }
+.app-shell .nav-item em { color: #f8c2a9; background: rgba(237,137,102,.16); }
+.app-shell .sidebar-user { border-color: rgba(226,245,234,.15); }
+.app-shell .avatar, .app-shell .top-avatar, .app-shell .profile-avatar { color: #113d40; background: var(--ocean-mint); border: 1px solid rgba(255,255,255,.4); }
+.app-shell .user-meta strong { color: #f3f7f1; }
+.app-shell .user-meta span { color: #a2bdb1; }
+.app-shell .more-button { color: #b0c9bd; }
+.app-shell .more-button:hover { color: #fff; background: rgba(255,255,255,.1); }
+.app-shell .main-area { margin-left: 250px; }
+.app-shell .main-area:before { border-color: rgba(20,92,97,.045); box-shadow: 0 0 0 34px rgba(20,92,97,.025), 0 0 0 70px rgba(20,92,97,.018); }
+.app-shell .topbar {
+  height: 74px; padding-inline: 38px; background: rgba(245,247,241,.9);
+  border-bottom: 1px solid #dfe8df; backdrop-filter: blur(16px);
+}
+.app-shell .breadcrumbs { color: #81948a; }
+.app-shell .breadcrumbs > span:first-child { color: var(--ocean-teal); }
+.app-shell .breadcrumbs strong { color: var(--ocean-ink); }
+.app-shell .crumb-slash { color: #c3d1c7; }
+.app-shell .search-box { background: #fff; border-color: #dbe5dc; border-radius: 999px; color: #8aa096; height: 38px; }
+.app-shell .search-box input { color: var(--ocean-ink); }
+.app-shell .search-box input::placeholder { color: #9aaba2; }
+.app-shell .search-box kbd { color: #8b9d93; border-color: #e1e9e2; }
+.app-shell .icon-button { color: #658078; border-radius: 50%; }
+.app-shell .icon-button:hover { color: var(--ocean-teal); background: #e6f0e8; border-color: #d5e4d9; }
+.app-shell .notification-button .unread-badge { background: var(--ocean-coral); color: #fff; }
+.app-shell .system-status { background: #fff; border-color: #dce7dd; color: #73877e; border-radius: 999px; }
+.app-shell .system-status.online { color: #28775f; border-color: #cce4d5; background: #edf7ef; }
+.app-shell .system-status.offline { color: #a65c3d; background: #fff3ed; border-color: #f1d8ca; }
+.app-shell .top-avatar { color: var(--ocean-ink); }
+.app-shell .page-content { padding: 35px 38px 28px; }
+.app-shell .page-heading { margin-bottom: 27px; }
+.app-shell .page-heading h1 { color: var(--ocean-ink); font-size: clamp(25px, 2vw, 31px); letter-spacing: -1.2px; }
+.app-shell .page-heading p { color: #72877e; line-height: 1.65; }
+.app-shell .gradient-text { background: none; color: var(--ocean-teal); }
+.app-shell .button { border-radius: 999px; padding: 11px 17px; }
+.app-shell .button-primary { color: #fff; background: var(--ocean-teal); box-shadow: 0 7px 18px rgba(20,92,97,.15); }
+.app-shell .button-primary:hover:not(:disabled) { background: #0d464b; }
+.app-shell .button-secondary { color: #315d5a; border-color: #d4e2d8; background: #fff; }
+.app-shell .button-secondary:hover:not(:disabled) { background: #edf5ee; }
+.app-shell .button-danger { color: #a84e43; background: #fff3ef; border-color: #f0d6cc; }
+.app-shell .button-danger:hover:not(:disabled) { background: #ffe9e1; }
+.app-shell .hero-banner {
+  min-height: 238px; padding: 31px 34px; border: 0; border-radius: 20px;
+  background: linear-gradient(90deg, rgba(7,42,48,.96) 0%, rgba(10,60,64,.88) 45%, rgba(10,60,64,.18) 100%), url('/aquasentinel-reef.png') center 56% / cover;
+  box-shadow: 0 18px 42px rgba(9,44,53,.13);
+}
+.app-shell .hero-banner:after { color: rgba(238,248,239,.62); }
+.app-shell .hero-copy { max-width: 470px; }
+.app-shell .hero-chip { color: #c0e8d8; }
+.app-shell .hero-copy h2 { color: #fff; font-size: 29px; letter-spacing: -1.1px; }
+.app-shell .hero-copy p { color: #d1e2d9; font-size: 12px; }
+.app-shell .hero-copy .button { color: var(--ocean-ink); background: var(--ocean-mint); border-color: var(--ocean-mint); }
+.app-shell .hero-art { opacity: .45; }
+.app-shell .hero-wave { background: rgba(185,228,213,.15); border-color: rgba(185,228,213,.4); }
+.app-shell .hero-scan { color: #e0f1e7; background: rgba(9,44,53,.65); border-color: rgba(255,255,255,.24); }
+.app-shell .section-heading { margin-top: 32px; }
+.app-shell .section-heading h2, .app-shell .panel-heading h3, .app-shell .object-list-heading h3 { color: var(--ocean-ink); }
+.app-shell .section-heading p, .app-shell .panel-heading p { color: #81948b; }
+.app-shell .updated-label { color: #84988f; }
+.app-shell .stat-card,
+.app-shell .panel,
+.app-shell .upload-panel,
+.app-shell .settings-panel,
+.app-shell .account-panel,
+.app-shell .preferences-panel,
+.app-shell .history-panel,
+.app-shell .detection-panel {
+  color: var(--ocean-ink); background: #fff; border: 1px solid #e0e9e0;
+  border-radius: 16px; box-shadow: 0 7px 24px rgba(9,44,53,.045);
+}
+.app-shell .stat-card { padding: 19px; transition: transform .22s, box-shadow .22s; }
+.app-shell .stat-card:hover { transform: translateY(-4px); box-shadow: var(--ocean-shadow); }
+.app-shell .stat-icon.teal { color: #1a746b; background: #e2f3e9; }
+.app-shell .stat-icon.blue { color: #477e8a; background: #e7f1f2; }
+.app-shell .stat-icon.purple { color: #76689e; background: #f0ecf8; }
+.app-shell .stat-icon.amber { color: #b67843; background: #fff0e5; }
+.app-shell .stat-value { color: var(--ocean-ink); }
+.app-shell .stat-label { color: #4f6d64; }
+.app-shell .stat-sub { color: #93a39a; }
+.app-shell .trend { color: #328269; }
+.app-shell .panel-heading { border-color: #e6ede7; }
+.app-shell .analysis-table th { color: #84988e; background: #f6f8f4; border-color: #e7ede7; }
+.app-shell .analysis-table td { color: #536e64; border-color: #edf1ed; }
+.app-shell .analysis-table tbody tr:hover { background: #f7faf6; }
+.app-shell .file-cell strong { color: var(--ocean-ink); }
+.app-shell .file-cell span { color: #8b9d93; }
+.app-shell .file-icon { color: var(--ocean-teal); background: #e6f2e9; }
+.app-shell .type-pill { color: #54756a; background: #edf4ed; }
+.app-shell .status-pill { color: #328269; }
+.app-shell .status-review { color: #b57940; }
+.app-shell .status-demo { color: #557d91; }
+.app-shell .object-count { color: var(--ocean-ink); }
+.app-shell .row-action { color: #789087; }
+.app-shell .row-action:hover { color: var(--ocean-teal); border-color: #d8e7dc; background: #edf5ee; }
+.app-shell .row-action.danger:hover { color: #b95d4b; border-color: #f0d8ce; background: #fff2ed; }
+.app-shell .donut:after { background: #fff; }
+.app-shell .donut strong { color: var(--ocean-ink); }
+.app-shell .donut span, .app-shell .legend-label { color: #72877d; }
+.app-shell .legend-count { color: var(--ocean-ink); }
+.app-shell .legend-value { color: #94a39b; }
+.app-shell .panel-footnote { border-color: #e7eee7; color: #899b91; }
+.app-shell .footer { border-color: #dce6dd; color: #91a198; }
+.app-shell .notice { color: #986a35; background: #fff7e9; border-color: #f0dfbd; }
+.app-shell .notice.notice-success { color: #2d755e; background: #edf8ef; border-color: #d1e9d6; }
+.app-shell .notice.notice-error { color: #a74e48; background: #fff0ed; border-color: #f0d2cb; }
+.app-shell .media-tabs { border-color: #e0e9e1; }
+.app-shell .media-tabs button { color: #83968c; }
+.app-shell .media-tabs button.selected { color: var(--ocean-teal); border-bottom-color: var(--ocean-coral); }
+.app-shell .dropzone { color: var(--ocean-ink); background: #f8faf6; border-color: #b9d1c3; border-radius: 16px; }
+.app-shell .dropzone:hover { border-color: var(--ocean-teal); background: #eff7f0; }
+.app-shell .upload-icon { color: var(--ocean-teal); background: #e4f2e8; border-color: #d1e5d8; border-radius: 16px; }
+.app-shell .dropzone > span:not(.upload-icon), .app-shell .dropzone small { color: #879a90; }
+.app-shell .dropzone b { color: var(--ocean-teal); }
+.app-shell .upload-footer { color: #82958b; }
+.app-shell .selected-file { background: #f8faf6; border-color: #dce8de; }
+.app-shell .selected-file-preview { background: #e9f0e9; }
+.app-shell .selected-file-meta strong { color: var(--ocean-ink); }
+.app-shell .selected-file-meta span { color: #84978d; }
+.app-shell .setting-row, .app-shell .preference-row { border-color: #e8eee8; }
+.app-shell .setting-icon, .app-shell .settings-icon { color: var(--ocean-teal); background: #e8f3e9; border-color: #d8e7db; }
+.app-shell .setting-copy strong, .app-shell .preference-row strong { color: #31564f; }
+.app-shell .setting-copy span, .app-shell .preference-row span { color: #83968c; }
+.app-shell .profile-banner { background: #f1f7f0; border-color: #dce9dd; }
+.app-shell .profile-banner strong { color: var(--ocean-ink); }
+.app-shell .profile-banner span { color: #7c9186; }
+.app-shell .verified-pill { color: #2d795e !important; background: #e0f1e4; }
+.app-shell .field-label { color: #557168; }
+.app-shell .field-label input, .app-shell .field-label select, .app-shell .field-label textarea,
+.app-shell .inline-input { color: var(--ocean-ink); background: #fff; border-color: #dce7dd; border-radius: 9px; }
+.app-shell .field-label input:focus, .app-shell .field-label select:focus, .app-shell .field-label textarea:focus,
+.app-shell .inline-input:focus { border-color: var(--ocean-teal); outline: none; box-shadow: 0 0 0 3px rgba(20,92,97,.09); }
+.app-shell .field-error-text { color: #bd5c52; }
+.app-shell .preference-value { color: #54776a !important; border-color: #dce8dd; }
+.app-shell .empty-state { color: #83978d; }
+.app-shell .empty-state strong { color: var(--ocean-ink); }
+.app-shell .alerts-popover { color: var(--ocean-ink); background: #fff; border-color: #dfe9e0; box-shadow: var(--ocean-shadow); }
+.app-shell .alerts-popover-header { border-color: #e8eee8; }
+.app-shell .alerts-popover-header strong { color: var(--ocean-ink); }
+.app-shell .alert-item { border-color: #edf1ed; }
+.app-shell .alert-item.unread { background: #f1f8f1; }
+.app-shell .alert-item p { color: #70857a; }
+.app-shell .alert-item-actions { color: #8a9c92; }
+.app-shell .modal-backdrop { background: rgba(7,34,38,.66); backdrop-filter: blur(8px); }
+.app-shell .modal-card { color: var(--ocean-ink); background: #fbfcf8; border-color: #dce8de; border-radius: 20px; box-shadow: 0 30px 90px rgba(0,20,25,.25); }
+.app-shell .status-pill > span { background: currentColor; }
+.app-shell button:focus-visible, .app-shell input:focus-visible, .app-shell select:focus-visible, .app-shell textarea:focus-visible { outline-color: var(--ocean-coral); }
+
+/* Shared motion: restrained, quick, and disabled for reduced-motion users. */
+.aquasentinel-site main > section,
+.app-shell .page-content { animation: content-rise .55s cubic-bezier(.2,.7,.25,1) both; }
+.aquasentinel-site .feature-card,
+.app-shell .panel,
+.app-shell .stat-card,
+.app-shell .button,
+.app-shell .dropzone { transition: transform .22s ease, box-shadow .22s ease, background .22s ease, border-color .22s ease; }
+.app-shell .button:hover:not(:disabled) { transform: translateY(-2px); }
+@keyframes content-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes reef-arrive { from { opacity: 0; transform: perspective(1100px) translateY(18px) rotateY(-3deg); } to { opacity: 1; transform: perspective(1100px) translateY(0) rotateY(-3deg) rotateX(1deg); } }
+@media (max-width: 1050px) {
+  .aquasentinel-site .hero { grid-template-columns: 1fr 1fr; gap: 20px; }
+  .app-shell .page-content { padding-inline: 25px; }
+  .app-shell .topbar { padding-inline: 25px; }
+}
+@media (max-width: 900px) {
+  .aquasentinel-site .hero { grid-template-columns: 1fr; padding-top: 58px; gap: 5px; }
+  .aquasentinel-site .hero-copy { padding-bottom: 0; }
+  .aquasentinel-site .hero-art { padding: 35px 0 45px; }
+  .aquasentinel-site .scroll-cue { display: none; }
+  .aquasentinel-site .about-content { gap: 35px; }
+  .app-shell .sidebar { background: #092c35; }
+}
+@media (max-width: 650px) {
+  .aquasentinel-site .section-wrap, .aquasentinel-site .nav-shell { width: min(100% - 34px, 1160px); }
+  .aquasentinel-site .hero { min-height: auto; padding-top: 48px; padding-bottom: 35px; }
+  .aquasentinel-site .hero h1 { font-size: clamp(43px, 12vw, 58px); letter-spacing: -2.7px; }
+  .aquasentinel-site .visual-frame { transform: none; padding: 9px; border-radius: 16px; }
+  .aquasentinel-site .comparison { height: 245px; }
+  .aquasentinel-site .visual-topline, .aquasentinel-site .visual-caption { font-size: 7px; }
+  .aquasentinel-site .about-section, .aquasentinel-site .steps-section { padding-block: 65px; }
+  .aquasentinel-site .about-content { grid-template-columns: 1fr; gap: 25px; }
+  .aquasentinel-site .mission-strip { flex-wrap: wrap; gap: 12px; }
+  .aquasentinel-site .features-section { padding-block: 65px; }
+  .aquasentinel-site .features-heading { display: block; }
+  .aquasentinel-site .feature-grid { grid-template-columns: 1fr; }
+  .aquasentinel-site .steps-heading { display: block; }
+  .aquasentinel-site .steps-grid { grid-template-columns: 1fr; gap: 24px; }
+  .aquasentinel-site .cta-section { padding: 55px 22px; border-radius: 20px; }
+  .aquasentinel-site .footer { flex-wrap: wrap; }
+  .aquasentinel-site .auth-page { padding: 35px 16px; background-attachment: scroll; }
+  .aquasentinel-site .auth-card { padding: 28px 22px; border-radius: 18px; }
+  .app-shell .main-area { margin-left: 0; }
+  .app-shell .page-content { padding: 25px 16px 20px; }
+  .app-shell .topbar { height: 64px; padding-inline: 14px; }
+  .app-shell .breadcrumbs > span:first-child, .app-shell .crumb-slash { display: none; }
+  .app-shell .search-box { display: none; }
+  .app-shell .system-status { padding: 6px 8px; font-size: 7px; }
+  .app-shell .hero-banner { min-height: 220px; padding: 24px 20px; background-position: 58% center; }
+  .app-shell .hero-art { opacity: .18; right: -15%; }
+  .app-shell .page-heading { align-items: flex-start; flex-direction: column; }
+  .app-shell .page-heading .button { align-self: flex-start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
