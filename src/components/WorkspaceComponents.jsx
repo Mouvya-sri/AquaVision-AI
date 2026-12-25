@@ -898,6 +898,7 @@ export function DetectionPage({
   onDeleteAnnotation,
   onAnalyze,
   onUploadDetection,
+  onClearDetection,
   uploadingDetection = false,
 }) {
   const [drawMode, setDrawMode] = useState(false);
@@ -908,11 +909,13 @@ export function DetectionPage({
   const [notes, setNotes] = useState("");
   const [formError, setFormError] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [showNewScan, setShowNewScan] = useState(false);
   const [detectionFile, setDetectionFile] = useState(null);
   const [detectionPreview, setDetectionPreview] = useState("");
+  const [detectionError, setDetectionError] = useState("");
+  const [draggingDetectionFile, setDraggingDetectionFile] = useState(false);
   const stageRef = useRef(null);
   const detectionFileInput = useRef(null);
+  const detectionSelectionRef = useRef(0);
 
   useEffect(() => {
     return () => {
@@ -923,35 +926,55 @@ export function DetectionPage({
   function chooseDetectionFile(file) {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
-      setFormError("Please choose an image file for object detection.");
+      setDetectionError("Please choose an image file for object detection.");
       return;
     }
     if (file.size > 20 * 1024 * 1024) {
-      setFormError("Choose an image smaller than 20 MB.");
+      setDetectionError("Choose an image smaller than 20 MB.");
       return;
     }
-    if (detectionPreview) URL.revokeObjectURL(detectionPreview);
+    detectionSelectionRef.current += 1;
+    onClearDetection?.();
     setDetectionFile(file);
     setDetectionPreview(URL.createObjectURL(file));
-    setFormError("");
+    setDetectionError("");
   }
 
   async function submitDetectionScan(e) {
     e.preventDefault();
     if (!detectionFile) {
-      setFormError("Choose an underwater image to start a scan.");
+      setDetectionError("Choose an underwater image to start a scan.");
       return;
     }
-    const succeeded = await onUploadDetection(detectionFile);
-    if (!succeeded) return;
-    setShowNewScan(false);
+    const selection = detectionSelectionRef.current;
+    setDetectionError("");
+    try {
+      const result = await onUploadDetection(
+        detectionFile,
+        () => detectionSelectionRef.current === selection,
+      );
+      if (detectionSelectionRef.current === selection && !result?.success) {
+        setDetectionError(result?.message || "Detection could not be completed. Please try again.");
+      }
+    } catch (error) {
+      if (detectionSelectionRef.current === selection) {
+        setDetectionError(error.message || "Detection could not be completed. Please try again.");
+      }
+    }
+  }
+
+  function removeDetectionFile() {
+    detectionSelectionRef.current += 1;
+    onClearDetection?.();
     setDetectionFile(null);
-    if (detectionPreview) URL.revokeObjectURL(detectionPreview);
     setDetectionPreview("");
+    setDetectionError("");
+    if (detectionFileInput.current) detectionFileInput.current.value = "";
   }
 
   const selectedAnalysis = analyses.find((a) => a.id === selectedAnalysisId) || analyses[0] || null;
   const aiConfigured = Boolean(capabilities?.detection?.configured);
+  const detectionInProgress = uploadingDetection || runningDetection;
 
   function toPercentCoords(clientX, clientY) {
     const rect = stageRef.current?.getBoundingClientRect();
@@ -1030,115 +1053,142 @@ export function DetectionPage({
       <PageHeading
         eyebrow="DETECTION & SPATIAL ANNOTATIONS"
         title="Object detection & observations"
-        subtitle="Detect marine life, debris, and underwater infrastructure in images, then review confidence scores and bounding boxes."
-        action={
-          <button
-            type="button"
-            className="button button-primary"
-            onClick={() => {
-              setShowNewScan((value) => !value);
-              setFormError("");
-            }}
-          >
-            <Plus size={16} /> New scan
-          </button>
-        }
+        subtitle="Upload an underwater image, run the connected detection model, and review its annotated results and confidence scores."
       />
 
-      {showNewScan && (
-        <section className="panel detection-upload-panel" style={{ marginBottom: 16, padding: 18 }}>
-          <div className="panel-heading" style={{ padding: 0, marginBottom: 14 }}>
-            <div>
-              <h3>Start an object-detection scan</h3>
-              <p>Upload an image directly. This workflow does not run image enhancement.</p>
+      <section className="panel detection-upload-panel detection-workbench">
+        <div className="detection-workbench-heading">
+          <div>
+            <h2>Image to inspect</h2>
+            <p>Your original image is sent to the configured detection model without enhancement.</p>
+          </div>
+          <span className={`detection-readiness ${aiConfigured ? "is-ready" : "is-offline"}`}>
+            <span /> {aiConfigured ? "Model ready" : "Model unavailable"}
+          </span>
+        </div>
+        <form onSubmit={submitDetectionScan}>
+          <input
+            ref={detectionFileInput}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={(e) => {
+              chooseDetectionFile(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
+          <div
+            className={`detection-dropzone${draggingDetectionFile ? " is-dragging" : ""}${detectionPreview ? " has-image" : ""}`}
+            role="button"
+            tabIndex={0}
+            aria-label={detectionFile ? "Selected image preview. Drop or click to choose another image." : "Choose or drop an image for object detection."}
+            onClick={() => detectionFileInput.current?.click()}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                detectionFileInput.current?.click();
+              }
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDraggingDetectionFile(true);
+            }}
+            onDragLeave={() => setDraggingDetectionFile(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDraggingDetectionFile(false);
+              chooseDetectionFile(e.dataTransfer.files?.[0]);
+            }}
+          >
+            {detectionPreview ? (
+              <>
+                <img src={detectionPreview} alt={`Preview of ${detectionFile?.name || "selected image"}`} />
+                <span className="detection-preview-hint">Drop or click to replace image</span>
+              </>
+            ) : (
+              <div className="detection-dropzone-empty">
+                <span className="detection-upload-icon"><UploadCloud size={25} /></span>
+                <strong>Drag an image here, or browse files</strong>
+                <span>JPG, PNG, or WEBP · maximum 20 MB</span>
+              </div>
+            )}
+          </div>
+          {detectionFile && (
+            <div className="detection-file-meta">
+              <div>
+                <strong>{detectionFile.name}</strong>
+                <span>{(detectionFile.size / (1024 * 1024)).toFixed(2)} MB · Ready to detect</span>
+              </div>
             </div>
-            <button type="button" className="row-action" onClick={() => setShowNewScan(false)} aria-label="Close new scan">
-              <X size={17} />
+          )}
+          {detectionError && (
+            <div className="detection-inline-error" role="alert">
+              <AlertTriangle size={17} />
+              <span>{detectionError}</span>
+            </div>
+          )}
+          {detectionInProgress && (
+            <div className="detection-loading" role="status" aria-live="polite">
+              <span className="detection-spinner" />
+              <span><strong>Analyzing image</strong><small>Sending the selected image to the detection service…</small></span>
+            </div>
+          )}
+          <div className="detection-actions">
+            <button type="button" className="button button-secondary" onClick={() => detectionFileInput.current?.click()}>
+              <ImageIcon size={16} /> Change Image
+            </button>
+            <button type="button" className="button button-secondary detection-remove-button" onClick={removeDetectionFile} disabled={!detectionFile}>
+              <Trash2 size={15} /> Remove Image
+            </button>
+            <button type="submit" className="button button-primary" disabled={!detectionFile || detectionInProgress}>
+              <ScanEye size={16} /> {detectionInProgress ? "Detecting…" : "Detect Objects"}
             </button>
           </div>
-          <form onSubmit={submitDetectionScan}>
-            <input
-              ref={detectionFileInput}
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={(e) => chooseDetectionFile(e.target.files?.[0])}
-            />
-            <div
-              className="upload-dropzone"
-              role="button"
-              tabIndex={0}
-              onClick={() => detectionFileInput.current?.click()}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") detectionFileInput.current?.click();
-              }}
-              style={{ cursor: "pointer", minHeight: 145 }}
-            >
-              {detectionPreview ? (
-                <img src={detectionPreview} alt="Selected detection scan preview" style={{ maxHeight: 180, maxWidth: "100%", objectFit: "contain", borderRadius: 8 }} />
-              ) : (
-                <>
-                  <UploadCloud size={26} />
-                  <strong>Choose an image to detect</strong>
-                  <span>JPG, PNG, WEBP · up to 20 MB</span>
-                </>
-              )}
-            </div>
-            {detectionFile && (
-              <p style={{ color: "var(--muted)", fontSize: 11, margin: "10px 0" }}>
-                Selected: <strong>{detectionFile.name}</strong>
-              </p>
-            )}
-            {formError && <p className="field-error-text">{formError}</p>}
-            <div style={{ display: "flex", gap: 9, justifyContent: "flex-end", marginTop: 12 }}>
-              <button type="button" className="button button-secondary" onClick={() => setShowNewScan(false)}>Cancel</button>
-              <button type="submit" className="button button-primary" disabled={!detectionFile || uploadingDetection}>
-                <ScanEye size={15} /> {uploadingDetection ? "Detecting objects..." : "Detect Objects"}
-              </button>
-            </div>
-          </form>
-        </section>
-      )}
+        </form>
+      </section>
 
       {latestDetectionResult && (
-        <section className="panel" aria-live="polite" style={{ marginBottom: 16, padding: 18 }}>
-          <div className="panel-heading" style={{ padding: 0, marginBottom: 14 }}>
+        <section className="panel detection-results-panel" aria-live="polite">
+          <div className="detection-results-heading">
             <div>
-              <h3>Detection results</h3>
-              <p>{latestDetectionResult.analysis?.name || "Uploaded image"}</p>
+              <span className="eyebrow">MODEL OUTPUT</span>
+              <h2>Detection results</h2>
+              <p>{latestDetectionResult.analysis?.name || detectionFile?.name || "Uploaded image"}</p>
             </div>
-            <span className="type-pill">
-              {latestDetectionResult.detectedCount} {latestDetectionResult.detectedCount === 1 ? "object" : "objects"} detected
-            </span>
+            <div className="detection-total"><strong>{latestDetectionResult.detectedCount}</strong><span>Total objects</span></div>
           </div>
           {latestDetectionResult.annotatedImage && (
-            <div className="real-compare-wrap" style={{ marginBottom: 16 }}>
+            <div className="detection-annotated-image">
               <img
                 src={latestDetectionResult.annotatedImage}
                 alt="Detection output annotated with object boxes and labels"
-                style={{ display: "block", maxWidth: "100%", maxHeight: 520, margin: "0 auto", objectFit: "contain" }}
               />
             </div>
           )}
           {latestDetectionResult.detections?.length ? (
-            <div className="object-list">
-              {latestDetectionResult.detections.map((detection, index) => (
-                <div className="object-row" key={`${detection.label}-${index}`}>
-                  <div className="object-swatch blue">{index + 1}</div>
-                  <div className="object-name">
-                    <strong>{detection.label}</strong>
-                    <span>{detection.objectCategory || detection.category}</span>
+            <div className="detection-object-list">
+              <h3>Detected objects <span>{latestDetectionResult.detections.length} labels</span></h3>
+              <div className="detection-object-grid">
+                {latestDetectionResult.detections.map((detection, index) => (
+                  <div className="detection-object-card" key={`${detection.label}-${index}`}>
+                    <span className="detection-object-index">{index + 1}</span>
+                    <div className="object-name">
+                      <strong>{detection.label}</strong>
+                      <span>{detection.objectCategory || detection.category || "Detected object"}</span>
+                    </div>
+                    <span className="detection-confidence">
+                      {detection.confidence === null ? "—" : `${detection.confidence}%`}
+                      <small>confidence</small>
+                    </span>
                   </div>
-                  <span className="review-tag">
-                    {detection.confidence === null ? "Confidence unavailable" : `${detection.confidence}% confidence`}
-                  </span>
-                </div>
-              ))}
+                ))}
+              </div>
             </div>
           ) : (
-            <div className="empty-state">
+            <div className="detection-no-objects">
+              <CheckCircle2 size={19} />
               <strong>No objects detected</strong>
-              <span>Try another image or adjust the view and run detection again.</span>
+              <span>The model completed successfully but found no objects in this image. You can try another image.</span>
             </div>
           )}
         </section>

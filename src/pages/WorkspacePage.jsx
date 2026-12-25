@@ -95,6 +95,7 @@ export default function WorkspacePage() {
   const [loadingAnnotations, setLoadingAnnotations] = useState(false);
   const [runningDetection, setRunningDetection] = useState(false);
   const [latestDetectionResult, setLatestDetectionResult] = useState(null);
+  const detectionRequestRef = useRef(0);
   const [capabilities, setCapabilities] = useState({
     sharpActive: true,
     maxUploadMb: 100,
@@ -374,18 +375,27 @@ export default function WorkspacePage() {
 
   const [uploadingDetection, setUploadingDetection] = useState(false);
 
+  const clearDetectionSelection = () => {
+    detectionRequestRef.current += 1;
+    setLatestDetectionResult(null);
+    setAnnotations([]);
+    setNotice(null);
+    setUploadingDetection(false);
+    setRunningDetection(false);
+  };
+
   // Detection scans are uploaded directly to the detection workspace and never
   // pass through the image-enhancement workflow.
-  const handleDetectionUpload = async (selectedFile) => {
+  const handleDetectionUpload = async (selectedFile, isCurrentSelection = () => true) => {
     if (!selectedFile || !selectedFile.type.startsWith("image/")) {
-      setNotice({ tone: "error", text: "Choose an image file for object detection." });
-      return;
+      return { success: false, message: "Choose an image file for object detection." };
     }
     if (selectedFile.size > 20 * 1024 * 1024) {
-      setNotice({ tone: "error", text: "Choose an image smaller than 20 MB." });
-      return;
+      return { success: false, message: "Choose an image smaller than 20 MB." };
     }
 
+    const requestId = detectionRequestRef.current;
+    const isCurrentRequest = () => requestId === detectionRequestRef.current && isCurrentSelection();
     setUploadingDetection(true);
     setLatestDetectionResult(null);
     setNotice(null);
@@ -399,40 +409,53 @@ export default function WorkspacePage() {
 
     try {
       const data = await apiRequest("/api/analyze", { method: "POST", body });
+      if (!isCurrentRequest()) return { success: false };
       const scan = data.analysis;
       setSelectedAnalysisId(scan.id);
       setAnnotations([]);
       setNotice({ tone: "success", text: "Image added to Object Detection without enhancement." });
       await Promise.all([loadAnalyses(), loadAlerts(), loadAccountData()]);
-      return Boolean(await handleRunDetection(scan.id));
+      if (!isCurrentRequest()) return { success: false };
+      const result = await handleRunDetection(scan.id, isCurrentRequest);
+      if (result?.error) {
+        return { success: false, message: result.error };
+      }
+      return result ? { success: true } : { success: false };
     } catch (err) {
-      setNotice({ tone: "error", text: err.message || "Could not create detection scan." });
-      return false;
+      if (!isCurrentRequest()) return { success: false };
+      const message = err.message || "Could not create detection scan.";
+      setNotice({ tone: "error", text: message });
+      return { success: false, message };
     } finally {
-      setUploadingDetection(false);
+      if (isCurrentRequest()) setUploadingDetection(false);
     }
   };
 
-  const handleRunDetection = async (id) => {
+  const handleRunDetection = async (id, isCurrentRequest) => {
+    const requestId = detectionRequestRef.current;
+    const isCurrent = isCurrentRequest || (() => requestId === detectionRequestRef.current);
+    if (!isCurrent()) return null;
     setRunningDetection(true);
     try {
       const data = await apiRequest(`/api/analyses/${encodeURIComponent(id)}/detect`, {
         method: "POST",
       });
+      if (!isCurrent()) return null;
       setAnnotations(data.annotations || []);
       setLatestDetectionResult(data);
       setNotice({ tone: "success", text: data.message });
       await loadAnalyses();
       return data;
     } catch (err) {
+      if (!isCurrent()) return null;
       setLatestDetectionResult(null);
       setNotice({
         tone: "error",
         text: err.message || "Detection could not be completed.",
       });
-      return null;
+      return { error: err.message || "Detection could not be completed." };
     } finally {
-      setRunningDetection(false);
+      if (isCurrent()) setRunningDetection(false);
     }
   };
 
@@ -980,6 +1003,7 @@ export default function WorkspacePage() {
               onDeleteAnnotation={handleDeleteAnnotation}
               onAnalyze={() => choosePage("Analyze")}
               onUploadDetection={handleDetectionUpload}
+              onClearDetection={clearDetectionSelection}
               uploadingDetection={uploadingDetection}
             />
           )}
