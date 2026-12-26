@@ -50,6 +50,10 @@ export default function WorkspacePage() {
     total: 0,
     images: 0,
     videos: 0,
+    imageAnalyses: 0,
+    imageEnhancements: 0,
+    objectDetections: 0,
+    videoAnalyses: 0,
     enhanced: 0,
     needsReview: 0,
     reviewed: 0,
@@ -62,6 +66,10 @@ export default function WorkspacePage() {
   const [kindFilter, setKindFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [sortBy, setSortBy] = useState("newest");
+  const [categoryFilter, setCategoryFilter] = useState("All Activities");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [processingStatusFilter, setProcessingStatusFilter] = useState("All");
 
   // Upload & Analyze state
   const [mediaTab, setMediaTab] = useState("Image");
@@ -258,11 +266,24 @@ export default function WorkspacePage() {
   const filteredAnalyses = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     const list = analyses.filter((item) => {
+      const activityType =
+        item.activityType ||
+        (item.kind === "Video"
+          ? "Video Analysis"
+          : item.detectionStatus && item.detectionStatus !== "model_not_configured"
+            ? "Object Detection"
+            : item.enhancement === "processed"
+              ? "Image Enhancement"
+              : "Image Analysis");
+      if (categoryFilter !== "All Activities" && activityType !== categoryFilter) return false;
       if (kindFilter !== "All" && item.kind !== kindFilter) return false;
       if (statusFilter === "Review" && !item.status.toLowerCase().includes("review")) return false;
       if (statusFilter === "Reviewed" && item.status !== "Reviewed") return false;
+      if (processingStatusFilter !== "All" && (item.processingStatus || "completed") !== processingStatusFilter) return false;
+      if (dateFrom && item.createdAt.slice(0, 10) < dateFrom) return false;
+      if (dateTo && item.createdAt.slice(0, 10) > dateTo) return false;
       if (q) {
-        const hay = `${item.id} ${item.name} ${item.kind} ${item.status} ${item.notes || ""}`.toLowerCase();
+        const hay = `${item.id} ${item.name} ${item.kind} ${activityType} ${item.status} ${item.notes || ""}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -278,7 +299,7 @@ export default function WorkspacePage() {
       return [...list].sort((a, b) => (b.fileSize || 0) - (a.fileSize || 0));
     }
     return list;
-  }, [analyses, searchTerm, kindFilter, statusFilter, sortBy]);
+  }, [analyses, searchTerm, kindFilter, statusFilter, sortBy, categoryFilter, dateFrom, dateTo, processingStatusFilter]);
 
   const choosePage = (tab) => {
     const targetPath = PATH_BY_TAB[tab] || "/dashboard";
@@ -534,6 +555,10 @@ export default function WorkspacePage() {
         kind: kindFilter,
         status: statusFilter,
         sort: sortBy,
+        module: categoryFilter,
+        dateFrom,
+        dateTo,
+        processingStatus: processingStatusFilter,
       });
       const response = await fetch(`/api/analyses/export?${params.toString()}`, {
         credentials: "include",
@@ -1020,6 +1045,24 @@ export default function WorkspacePage() {
               setStatusFilter={setStatusFilter}
               sortBy={sortBy}
               setSortBy={setSortBy}
+              categoryFilter={categoryFilter}
+              setCategoryFilter={setCategoryFilter}
+              dateFrom={dateFrom}
+              setDateFrom={setDateFrom}
+              dateTo={dateTo}
+              setDateTo={setDateTo}
+              processingStatusFilter={processingStatusFilter}
+              setProcessingStatusFilter={setProcessingStatusFilter}
+              onClearFilters={() => {
+                setSearchTerm("");
+                setKindFilter("All");
+                setStatusFilter("All");
+                setSortBy("newest");
+                setCategoryFilter("All Activities");
+                setDateFrom("");
+                setDateTo("");
+                setProcessingStatusFilter("All");
+              }}
               onExportBatch={handleExportBatch}
               onInspect={(item) => setInspectedAnalysis(item)}
               onReport={handleExportReport}

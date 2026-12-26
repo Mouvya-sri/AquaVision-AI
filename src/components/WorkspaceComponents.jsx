@@ -156,7 +156,7 @@ export function AnalysisTable({
                   <div>
                     <strong>{item.name}</strong>
                     <span>
-                      {item.id} · {item.date}
+                      {item.activityType || item.kind} · {item.id} · {item.date}
                       {item.metrics?.contrastDelta ? ` · Contrast +${item.metrics.contrastDelta}` : ""}
                     </span>
                   </div>
@@ -913,6 +913,7 @@ export function DetectionPage({
   const [detectionPreview, setDetectionPreview] = useState("");
   const [detectionError, setDetectionError] = useState("");
   const [draggingDetectionFile, setDraggingDetectionFile] = useState(false);
+  const [viewMode, setViewMode] = useState("detection");
   const stageRef = useRef(null);
   const detectionFileInput = useRef(null);
   const detectionSelectionRef = useRef(0);
@@ -1155,7 +1156,18 @@ export function DetectionPage({
               <h2>Detection results</h2>
               <p>{latestDetectionResult.analysis?.name || detectionFile?.name || "Uploaded image"}</p>
             </div>
-            <div className="detection-total"><strong>{latestDetectionResult.detectedCount}</strong><span>Total objects</span></div>
+            <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+              {latestDetectionResult.analysis?.id && (
+                <a
+                  className="button button-secondary button-small"
+                  href={`/api/analyses/${encodeURIComponent(latestDetectionResult.analysis.id)}/download/annotated`}
+                  download
+                >
+                  <Download size={14} /> Annotated image
+                </a>
+              )}
+              <div className="detection-total"><strong>{latestDetectionResult.detectedCount}</strong><span>Total objects</span></div>
+            </div>
           </div>
           {latestDetectionResult.annotatedImage && (
             <div className="detection-annotated-image">
@@ -1265,6 +1277,35 @@ export function DetectionPage({
                 ))}
               </select>
               {selectedAnalysis?.kind === "Image" && (
+                <div className="detection-view-modes" role="group" aria-label="Image viewing mode">
+                  <button
+                    type="button"
+                    className={viewMode === "original" ? "active" : ""}
+                    onClick={() => setViewMode("original")}
+                  >
+                    Original
+                  </button>
+                  {selectedAnalysis.enhancedUrl && (
+                    <button
+                      type="button"
+                      className={viewMode === "enhanced" ? "active" : ""}
+                      onClick={() => setViewMode("enhanced")}
+                    >
+                      Enhanced
+                    </button>
+                  )}
+                  {selectedAnalysis.annotatedUrl && (
+                    <button
+                      type="button"
+                      className={viewMode === "detection" ? "active" : ""}
+                      onClick={() => setViewMode("detection")}
+                    >
+                      Detection Overlay
+                    </button>
+                  )}
+                </div>
+              )}
+              {selectedAnalysis?.kind === "Image" && (
                 <>
                   <button
                     type="button"
@@ -1310,7 +1351,13 @@ export function DetectionPage({
                   onMouseLeave={handlePointerUp}
                 >
                   <img
-                    src={selectedAnalysis.enhancedUrl || selectedAnalysis.originalUrl}
+                    src={
+                      viewMode === "enhanced"
+                        ? selectedAnalysis.enhancedUrl
+                        : viewMode === "detection"
+                          ? selectedAnalysis.annotatedUrl || selectedAnalysis.originalUrl
+                          : selectedAnalysis.originalUrl
+                    }
                     alt={selectedAnalysis.name}
                     draggable={false}
                   />
@@ -1353,9 +1400,11 @@ export function DetectionPage({
                     <span className="live-dot" />
                     {drawMode
                       ? "DRAG ON IMAGE TO MARK BOUNDING BOX"
-                      : selectedAnalysis.enhancedUrl
-                        ? "ENHANCED VIEW · LIVE OVERLAY"
-                        : "ORIGINAL VIEW · LIVE OVERLAY"}
+                      : viewMode === "enhanced"
+                        ? "ENHANCED VIEW"
+                        : viewMode === "detection"
+                          ? "DETECTION OVERLAY"
+                          : "ORIGINAL VIEW"}
                   </div>
                 </div>
               </div>
@@ -1481,6 +1530,15 @@ export function HistoryPage({
   setStatusFilter,
   sortBy,
   setSortBy,
+  categoryFilter,
+  setCategoryFilter,
+  dateFrom,
+  setDateFrom,
+  dateTo,
+  setDateTo,
+  processingStatusFilter,
+  setProcessingStatusFilter,
+  onClearFilters,
   onExportBatch,
   onInspect,
   onReport,
@@ -1492,7 +1550,7 @@ export function HistoryPage({
 
   useEffect(() => {
     setPage(0);
-  }, [searchTerm, kindFilter, statusFilter, sortBy]);
+  }, [searchTerm, kindFilter, statusFilter, sortBy, categoryFilter, dateFrom, dateTo, processingStatusFilter]);
 
   const totalPages = Math.max(1, Math.ceil(analyses.length / pageSize));
   const safePage = Math.min(page, totalPages - 1);
@@ -1531,16 +1589,24 @@ export function HistoryPage({
 
       <div className="history-stats">
         <div>
-          <span>Total records</span>
+          <span>Total Activities</span>
           <strong>{loading ? "—" : summary.total}</strong>
         </div>
         <div>
-          <span>Image analyses</span>
-          <strong>{loading ? "—" : summary.images}</strong>
+          <span>Image Analyses</span>
+          <strong>{loading ? "—" : summary.imageAnalyses ?? 0}</strong>
         </div>
         <div>
-          <span>Video uploads</span>
-          <strong>{loading ? "—" : summary.videos}</strong>
+          <span>Image Enhancements</span>
+          <strong>{loading ? "—" : summary.imageEnhancements ?? 0}</strong>
+        </div>
+        <div>
+          <span>Object Detections</span>
+          <strong>{loading ? "—" : summary.objectDetections ?? 0}</strong>
+        </div>
+        <div>
+          <span>Video Analyses</span>
+          <strong>{loading ? "—" : summary.videoAnalyses ?? summary.videos ?? 0}</strong>
         </div>
       </div>
 
@@ -1567,7 +1633,22 @@ export function HistoryPage({
           </div>
         </div>
 
-        <div className="filter-bar">
+        <div className="filter-bar history-category-tabs" role="tablist" aria-label="Activity category">
+          {["All Activities", "Image Analysis", "Image Enhancement", "Object Detection", "Video Analysis"].map((category) => (
+            <button
+              key={category}
+              type="button"
+              role="tab"
+              aria-selected={categoryFilter === category}
+              className={`filter-chip ${categoryFilter === category ? "active" : ""}`}
+              onClick={() => setCategoryFilter(category)}
+            >
+              {category}
+            </button>
+          ))}
+        </div>
+
+        <div className="filter-bar history-filter-bar">
           {["All", "Image", "Video"].map((k) => (
             <button
               key={k}
@@ -1588,6 +1669,29 @@ export function HistoryPage({
               {s === "All" ? "Any status" : s === "Review" ? "Needs review" : "Reviewed"}
             </button>
           ))}
+          <select
+            className="inline-input"
+            value={processingStatusFilter}
+            onChange={(e) => setProcessingStatusFilter(e.target.value)}
+            aria-label="Processing status"
+          >
+            <option value="All">All processing statuses</option>
+            <option value="completed">Completed</option>
+            <option value="completed_with_warning">Completed with warning</option>
+            <option value="processing">Processing</option>
+            <option value="failed">Failed</option>
+          </select>
+          <label className="history-date-filter">
+            <span>From</span>
+            <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} />
+          </label>
+          <label className="history-date-filter">
+            <span>To</span>
+            <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} />
+          </label>
+          <button type="button" className="button button-secondary button-small" onClick={onClearFilters}>
+            <X size={14} /> Clear filters
+          </button>
         </div>
 
         <AnalysisTable
@@ -1596,10 +1700,14 @@ export function HistoryPage({
           onInspect={onInspect}
           onReport={onReport}
           onDelete={onDelete}
-          emptyTitle={searchTerm || kindFilter !== "All" || statusFilter !== "All" ? "No matching records" : "No analysis history yet"}
+          emptyTitle={
+            searchTerm || kindFilter !== "All" || statusFilter !== "All" || categoryFilter !== "All Activities" || dateFrom || dateTo || processingStatusFilter !== "All"
+              ? "No matching records"
+              : `No ${categoryFilter === "All Activities" ? "activity" : categoryFilter.toLowerCase()} history yet`
+          }
           emptySubtitle={
-            searchTerm || kindFilter !== "All" || statusFilter !== "All"
-              ? "Adjust your search or filter selections."
+            searchTerm || kindFilter !== "All" || statusFilter !== "All" || categoryFilter !== "All Activities" || dateFrom || dateTo || processingStatusFilter !== "All"
+              ? "Adjust or clear filters to show applicable saved records."
               : "Upload underwater imagery in Analyze to start your workspace history."
           }
         />
