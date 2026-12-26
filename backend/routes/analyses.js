@@ -56,11 +56,21 @@ function serializeAnnotation(row) {
 function serializeAnalysis(row, annotationsCount = 0) {
   const settings = parseJsonSafe(row.settings_json, {});
   const metrics = parseJsonSafe(row.metrics_json, {});
+  const activityType = row.activity_type ||
+    (row.kind === "Video"
+      ? "Video Analysis"
+      : row.detection_status !== "model_not_configured"
+        ? "Object Detection"
+        : row.enhancement === "processed"
+          ? "Image Enhancement"
+          : "Image Analysis");
 
   return {
     id: row.id,
     name: row.name,
     kind: row.kind,
+    activityType,
+    processingStatus: row.processing_status || "completed",
     date: new Date(row.created_at).toLocaleString("en-IN", {
       dateStyle: "medium",
       timeStyle: "short",
@@ -75,6 +85,7 @@ function serializeAnalysis(row, annotationsCount = 0) {
     annotationsCount,
     originalUrl: `/uploads/${row.original_filename}`,
     enhancedUrl: row.enhanced_filename ? `/uploads/${row.enhanced_filename}` : null,
+    annotatedUrl: row.annotated_filename ? `/uploads/${row.annotated_filename}` : null,
     thumbnailUrl: row.thumbnail_filename ? `/uploads/${row.thumbnail_filename}` : null,
     mimeType: row.mime_type,
     fileSize: row.file_size,
@@ -139,9 +150,9 @@ export function createAnalysesRouter({ db, config }) {
   const insertAnalysisStmt = db.prepare(`
     INSERT INTO analyses (
       id, user_id, name, kind, status, enhancement, detection_status, quality_label,
-      original_filename, enhanced_filename, mime_type, file_size, width, height,
-      settings_json, metrics_json, notes, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      original_filename, enhanced_filename, annotated_filename, activity_type, processing_status,
+      mime_type, file_size, width, height, settings_json, metrics_json, notes, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `);
 
   const updateAnalysisMetaStmt = db.prepare(`
@@ -157,7 +168,10 @@ export function createAnalysesRouter({ db, config }) {
   `);
 
   const updateDetectionStatusStmt = db.prepare(`
-    UPDATE analyses SET detection_status = ?, updated_at = ? WHERE id = ? AND user_id = ?
+    UPDATE analyses
+    SET detection_status = ?, annotated_filename = ?, activity_type = 'Object Detection',
+        processing_status = ?, metrics_json = ?, updated_at = ?
+    WHERE id = ? AND user_id = ?
   `);
 
   const deleteAnalysisStmt = db.prepare(
@@ -210,17 +224,25 @@ export function createAnalysesRouter({ db, config }) {
     const search = String(query.search ?? "").trim().toLowerCase();
     const kindFilter = String(query.kind ?? "All");
     const statusFilter = String(query.status ?? "All");
+    const moduleFilter = String(query.module ?? "All Activities");
+    const dateFrom = String(query.dateFrom ?? "").trim();
+    const dateTo = String(query.dateTo ?? "").trim();
+    const processingFilter = String(query.processingStatus ?? "All");
     const sort = String(query.sort ?? "newest");
 
     const allRows = listAnalysesStmt.all(userId);
     const allAnalyses = allRows.map((row) => serializeAnalysis(row, row.annotations_count ?? 0));
 
     const filtered = allAnalyses.filter((item) => {
+      if (moduleFilter !== "All Activities" && item.activityType !== moduleFilter) return false;
       if (kindFilter !== "All" && item.kind !== kindFilter) return false;
       if (statusFilter === "Review" && !item.status.toLowerCase().includes("review")) return false;
       if (statusFilter === "Reviewed" && item.status !== "Reviewed") return false;
+      if (processingFilter !== "All" && item.processingStatus !== processingFilter) return false;
+      if (dateFrom && item.createdAt.slice(0, 10) < dateFrom) return false;
+      if (dateTo && item.createdAt.slice(0, 10) > dateTo) return false;
       if (search) {
-        const hay = `${item.id} ${item.name} ${item.kind} ${item.status} ${item.notes}`.toLowerCase();
+        const hay = `${item.id} ${item.name} ${item.kind} ${item.activityType} ${item.status} ${item.notes}`.toLowerCase();
         if (!hay.includes(search)) return false;
       }
       return true;
@@ -256,6 +278,10 @@ export function createAnalysesRouter({ db, config }) {
         total: allAnalyses.length,
         images: allAnalyses.filter((a) => a.kind === "Image").length,
         videos: allAnalyses.filter((a) => a.kind === "Video").length,
+        imageAnalyses: allAnalyses.filter((a) => a.activityType === "Image Analysis").length,
+        imageEnhancements: allAnalyses.filter((a) => a.activityType === "Image Enhancement").length,
+        objectDetections: allAnalyses.filter((a) => a.activityType === "Object Detection").length,
+        videoAnalyses: allAnalyses.filter((a) => a.activityType === "Video Analysis").length,
         enhanced: allAnalyses.filter((a) => a.enhancement === "processed").length,
         needsReview: allAnalyses.filter((a) => a.status.toLowerCase().includes("review")).length,
         reviewed: allAnalyses.filter((a) => a.status === "Reviewed").length,
@@ -387,13 +413,18 @@ export function createAnalysesRouter({ db, config }) {
       }
 
       const variant = String(req.params.variant || "original").toLowerCase();
-      if (variant !== "original" && variant !== "enhanced") {
-        return res.status(400).json({ error: "Variant must be 'original' or 'enhanced'." });
+      if (variant !== "original" && variant !== "enhanced" && variant !== "annotated") {
+        return res.status(400).json({ error: "Variant must be 'original', 'enhanced', or 'annotated'." });
       }
 
-      const targetFilename = variant === "enhanced" ? row.enhanced_filename : row.original_filename;
+      const targetFilename =
+        variant === "enhanced"
+          ? row.enhanced_filename
+          : variant === "annotated"
+            ? row.annotated_filename
+            : row.original_filename;
       if (!targetFilename) {
-        return res.status(404).json({ error: "Enhanced file is not available for this analysis." });
+        return res.status(404).json({ error: `${variant === "annotated" ? "Annotated" : variant === "enhanced" ? "Enhanced" : "Original"} file is not available for this analysis.` });
       }
 
       const filePath = path.join(config.uploadDir, path.basename(targetFilename));
@@ -405,7 +436,12 @@ export function createAnalysesRouter({ db, config }) {
 
       const base = path.parse(row.name).name || row.id;
       const downloadExt = path.extname(targetFilename) || path.extname(row.name);
-      const downloadName = variant === "enhanced" ? `${base}-enhanced${downloadExt}` : row.name;
+      const downloadName =
+        variant === "enhanced"
+          ? `${base}-enhanced${downloadExt}`
+          : variant === "annotated"
+            ? `${base}-detection${downloadExt}`
+            : row.name;
 
       return res.download(filePath, downloadName);
     } catch (err) {
@@ -499,6 +535,9 @@ export function createAnalysesRouter({ db, config }) {
         qualityLabel,
         req.file.filename,
         enhancedFilename,
+        null,
+        kind === "Video" ? "Video Analysis" : enhancement === "processed" ? "Image Enhancement" : "Image Analysis",
+        enhancement === "unsupported_or_failed" ? "completed_with_warning" : "completed",
         req.file.mimetype,
         req.file.size,
         width,
@@ -670,6 +709,24 @@ export function createAnalysesRouter({ db, config }) {
       const predictions = result.detections;
 
       const nowIso = new Date().toISOString();
+      let annotatedFilename = existing.annotated_filename || null;
+      if (result.annotatedImage) {
+        const match = /^data:image\/(?:jpeg|png);base64,(.+)$/s.exec(result.annotatedImage);
+        if (match) {
+          annotatedFilename = `${path.parse(existing.original_filename).name}-detection-${Date.now()}.jpg`;
+          await fs.writeFile(
+            path.join(config.uploadDir, annotatedFilename),
+            Buffer.from(match[1], "base64"),
+          );
+        }
+      }
+      const detectionMetrics = {
+        totalDetections: result.totalDetections,
+        imageWidth: result.imageWidth,
+        imageHeight: result.imageHeight,
+        imageQuality: result.imageQuality,
+        detections: predictions,
+      };
       db.exec("BEGIN IMMEDIATE");
       try {
         // A rerun replaces prior AI predictions instead of accumulating duplicate boxes.
@@ -690,7 +747,15 @@ export function createAnalysesRouter({ db, config }) {
             nowIso,
           );
         }
-        updateDetectionStatusStmt.run("detected", nowIso, existing.id, req.user.id);
+        updateDetectionStatusStmt.run(
+          "detected",
+          annotatedFilename,
+          "completed",
+          JSON.stringify(detectionMetrics),
+          nowIso,
+          existing.id,
+          req.user.id,
+        );
         db.exec("COMMIT");
       } catch (err) {
         db.exec("ROLLBACK");
@@ -925,7 +990,7 @@ export function createAnalysesRouter({ db, config }) {
 
       deleteAnalysisStmt.run(row.id, req.user.id);
 
-      for (const fileName of [row.original_filename, row.enhanced_filename, row.thumbnail_filename]) {
+      for (const fileName of [row.original_filename, row.enhanced_filename, row.annotated_filename, row.thumbnail_filename]) {
         if (fileName) {
           await fs.rm(path.join(config.uploadDir, path.basename(fileName)), { force: true });
         }

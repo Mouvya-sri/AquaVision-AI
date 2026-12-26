@@ -41,6 +41,30 @@ const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 2,
+    name: "002_activity_types_and_detection_images",
+    up(db) {
+        addColumnIfMissing(db, "analyses", "activity_type", "TEXT NOT NULL DEFAULT 'Image Analysis'");
+        addColumnIfMissing(db, "analyses", "annotated_filename", "TEXT");
+        addColumnIfMissing(db, "analyses", "processing_status", "TEXT NOT NULL DEFAULT 'completed'");
+        db.exec(`
+          CREATE INDEX IF NOT EXISTS idx_analyses_activity_type
+          ON analyses(user_id, activity_type, created_at DESC);
+        `);
+
+        db.exec(`
+          UPDATE analyses
+          SET activity_type = CASE
+            WHEN kind = 'Video' THEN 'Video Analysis'
+            WHEN detection_status != 'model_not_configured' THEN 'Object Detection'
+            WHEN enhancement = 'processed' THEN 'Image Enhancement'
+            ELSE 'Image Analysis'
+          END
+          WHERE activity_type IS NULL OR activity_type = '' OR activity_type = 'Image Analysis';
+        `);
+    },
+  },
 ];
 
 /**
@@ -163,6 +187,9 @@ export function initDatabase(databasePath) {
       quality_label TEXT NOT NULL,
       original_filename TEXT NOT NULL,
       enhanced_filename TEXT,
+      annotated_filename TEXT,
+      activity_type TEXT NOT NULL DEFAULT 'Image Analysis',
+      processing_status TEXT NOT NULL DEFAULT 'completed',
       mime_type TEXT NOT NULL,
       file_size INTEGER NOT NULL,
       width INTEGER,
