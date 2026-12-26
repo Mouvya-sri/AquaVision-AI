@@ -887,16 +887,13 @@ export function AnalyzePage({
 export function DetectionPage({
   analyses,
   selectedAnalysisId,
-  onSelectAnalysis,
   annotations,
   loadingAnnotations,
   capabilities,
   runningDetection,
   latestDetectionResult,
-  onRunDetection,
   onAddAnnotation,
   onDeleteAnnotation,
-  onAnalyze,
   onUploadDetection,
   onClearDetection,
   uploadingDetection = false,
@@ -913,7 +910,6 @@ export function DetectionPage({
   const [detectionPreview, setDetectionPreview] = useState("");
   const [detectionError, setDetectionError] = useState("");
   const [draggingDetectionFile, setDraggingDetectionFile] = useState(false);
-  const [viewMode, setViewMode] = useState("detection");
   const stageRef = useRef(null);
   const detectionFileInput = useRef(null);
   const detectionSelectionRef = useRef(0);
@@ -986,7 +982,7 @@ export function DetectionPage({
   }
 
   function handlePointerDown(e) {
-    if (!drawMode || selectedAnalysis?.kind !== "Image") return;
+    if (!drawMode || !latestDetectionResult?.analysis?.id) return;
     e.preventDefault();
     const pt = toPercentCoords(e.clientX, e.clientY);
     setDragStart(pt);
@@ -1014,8 +1010,9 @@ export function DetectionPage({
   async function handleSubmit(e) {
     e.preventDefault();
     setFormError("");
-    if (!selectedAnalysis) {
-      setFormError("Upload an analysis first before adding field observations.");
+    const analysisId = latestDetectionResult?.analysis?.id;
+    if (!analysisId) {
+      setFormError("Run detection on an image before adding field observations.");
       return;
     }
     if (label.trim().length < 2) {
@@ -1025,7 +1022,7 @@ export function DetectionPage({
 
     setSubmitting(true);
     try {
-      await onAddAnnotation(selectedAnalysis.id, {
+      await onAddAnnotation(analysisId, {
         label: label.trim(),
         category,
         notes: notes.trim(),
@@ -1169,12 +1166,56 @@ export function DetectionPage({
               <div className="detection-total"><strong>{latestDetectionResult.detectedCount}</strong><span>Total objects</span></div>
             </div>
           </div>
-          {latestDetectionResult.annotatedImage && (
-            <div className="detection-annotated-image">
+          {(latestDetectionResult.annotatedImage || detectionPreview) && (
+            <div
+              ref={stageRef}
+              className={`detection-annotated-stage${drawMode ? " is-drawing" : ""}`}
+              onMouseDown={handlePointerDown}
+              onMouseMove={handlePointerMove}
+              onMouseUp={handlePointerUp}
+              onMouseLeave={handlePointerUp}
+            >
               <img
-                src={latestDetectionResult.annotatedImage}
-                alt="Detection output annotated with object boxes and labels"
+                src={latestDetectionResult.annotatedImage || detectionPreview}
+                alt="Uploaded image with AI detection boxes and labels"
+                draggable={false}
               />
+              {annotations
+                .filter((ann) => (
+                  ann.bboxX !== null &&
+                  ann.bboxY !== null &&
+                  (!latestDetectionResult.annotatedImage || ann.source !== "ai")
+                ))
+                .map((ann) => (
+                  <div
+                    key={ann.id}
+                    className={`detect-box ${ann.source === "ai" ? "detect-blue" : ""}`}
+                    style={{
+                      left: `${ann.bboxX}%`,
+                      top: `${ann.bboxY}%`,
+                      width: `${ann.bboxW}%`,
+                      height: `${ann.bboxH}%`,
+                    }}
+                  >
+                    <span>
+                      {ann.label}
+                      {ann.confidence !== null ? ` · ${ann.confidence}%` : ""}
+                    </span>
+                  </div>
+                ))}
+              {draftBox && (
+                <div
+                  className="detect-box detect-draft"
+                  style={{
+                    left: `${draftBox.bboxX}%`,
+                    top: `${draftBox.bboxY}%`,
+                    width: `${draftBox.bboxW}%`,
+                    height: `${draftBox.bboxH}%`,
+                  }}
+                >
+                  <span>New box ({draftBox.bboxW}% × {draftBox.bboxH}%)</span>
+                </div>
+              )}
             </div>
           )}
           {latestDetectionResult.detections?.length ? (
@@ -1203,6 +1244,106 @@ export function DetectionPage({
               <span>The model completed successfully but found no objects in this image. You can try another image.</span>
             </div>
           )}
+          <div className="object-list-heading detection-annotation-heading">
+            <div>
+              <h3>Field observations</h3>
+              <p>Draw a box on this detection result or add a text observation.</p>
+            </div>
+            <button
+              type="button"
+              className={`button button-small ${drawMode ? "button-primary" : "button-secondary"}`}
+              onClick={() => setDrawMode((prev) => !prev)}
+            >
+              <Crosshair size={14} /> {drawMode ? "Drawing box..." : "Draw bounding box"}
+            </button>
+          </div>
+          <form onSubmit={handleSubmit} className="detection-annotation-form">
+            <div className="annotation-form-grid">
+              <input
+                className="inline-input"
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                placeholder="Observation label (e.g., Coral bleaching patch, Fishing line)"
+                disabled={submitting}
+              />
+              <select
+                className="inline-input"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                disabled={submitting}
+              >
+                <option value="Marine debris">Marine debris</option>
+                <option value="Infrastructure">Infrastructure</option>
+                <option value="Marine life">Marine life</option>
+                <option value="Water clarity">Water clarity</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div className="detection-annotation-actions">
+              <input
+                className="inline-input"
+                style={{ flex: 1, minWidth: 200 }}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Optional location/visibility notes..."
+                disabled={submitting}
+              />
+              {draftBox && (
+                <button
+                  type="button"
+                  className="button button-secondary button-small"
+                  onClick={() => setDraftBox(null)}
+                >
+                  Clear box ({draftBox.bboxW}% × {draftBox.bboxH}%)
+                </button>
+              )}
+              <button type="submit" className="button button-primary button-small" disabled={submitting}>
+                <Plus size={14} /> {submitting ? "Saving..." : draftBox ? "Save observation + box" : "Log observation"}
+              </button>
+            </div>
+            {formError && <p className="field-error-text detection-annotation-error">{formError}</p>}
+          </form>
+          <div className="object-list-heading">
+            <h3>Recorded observations &amp; detections</h3>
+            <span className="type-pill">{annotations.length} saved</span>
+          </div>
+          <div className="object-list">
+            {loadingAnnotations ? (
+              <div className="empty-state"><span>Loading annotations...</span></div>
+            ) : annotations.length === 0 ? (
+              <div className="empty-state">
+                <strong>No observations yet</strong>
+                <span>Draw a box above or log a text observation for this image.</span>
+              </div>
+            ) : (
+              annotations.map((ann, idx) => (
+                <div className="object-row" key={ann.id}>
+                  <div className={`object-swatch ${ann.source === "ai" ? "blue" : "mint"}`}>{idx + 1}</div>
+                  <div className="object-name">
+                    <strong>{ann.label}</strong>
+                    <span>
+                      {ann.category}
+                      {ann.bboxX !== null ? ` · Box (${ann.bboxX}%, ${ann.bboxY}%, ${ann.bboxW}%×${ann.bboxH}%)` : ""}
+                      {ann.notes ? ` · ${ann.notes}` : ""}
+                    </span>
+                  </div>
+                  <span className="review-tag">
+                    {ann.source === "ai"
+                      ? `AI${ann.confidence !== null ? ` ${ann.confidence}%` : ""}`
+                      : "Manual tag"}
+                  </span>
+                  <button
+                    type="button"
+                    className="row-action danger"
+                    title="Delete observation"
+                    onClick={() => onDeleteAnnotation(latestDetectionResult.analysis.id, ann.id)}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
         </section>
       )}
 
@@ -1248,273 +1389,10 @@ export function DetectionPage({
             <li>Restart the backend, return here, select an image, and click <strong>Detect Objects</strong>.</li>
           </ol>
           <pre style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", margin: 0, padding: 12, borderRadius: 8, background: "rgba(5, 22, 31, .72)", color: "#b9eee5", fontSize: 12 }}>DETECTION_SERVICE_URL=http://127.0.0.1:8001/detect</pre>
-          <p style={{ margin: "10px 0 0", fontSize: 12, color: "var(--muted, #9fb2bd)" }}>The service uses the existing Roboflow model. Manual bounding-box annotations remain available when inference is offline.</p>
+          <p style={{ margin: "10px 0 0", fontSize: 12, color: "var(--muted, #9fb2bd)" }}>The service uses the existing Roboflow model. Once a scan completes, you can add manual field observations and bounding boxes alongside its AI results.</p>
         </section>
       )}
 
-      <section className="panel detection-detail-panel" style={{ marginBottom: 16 }}>
-        <div className="panel-heading">
-          <div>
-            <h3>Interactive spatial annotation canvas</h3>
-            <p>Select an image scan to detect multiple object classes with AI or add a field observation manually.</p>
-          </div>
-          {analyses.length > 0 && (
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-              <select
-                className="inline-input"
-                style={{ width: "auto", minWidth: 210 }}
-                value={selectedAnalysis?.id || ""}
-                onChange={(e) => {
-                  onSelectAnalysis(e.target.value);
-                  setDraftBox(null);
-                }}
-                aria-label="Select analysis to annotate"
-              >
-                {analyses.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.id} · {a.name}
-                  </option>
-                ))}
-              </select>
-              {selectedAnalysis?.kind === "Image" && (
-                <div className="detection-view-modes" role="group" aria-label="Image viewing mode">
-                  <button
-                    type="button"
-                    className={viewMode === "original" ? "active" : ""}
-                    onClick={() => setViewMode("original")}
-                  >
-                    Original
-                  </button>
-                  {selectedAnalysis.enhancedUrl && (
-                    <button
-                      type="button"
-                      className={viewMode === "enhanced" ? "active" : ""}
-                      onClick={() => setViewMode("enhanced")}
-                    >
-                      Enhanced
-                    </button>
-                  )}
-                  {selectedAnalysis.annotatedUrl && (
-                    <button
-                      type="button"
-                      className={viewMode === "detection" ? "active" : ""}
-                      onClick={() => setViewMode("detection")}
-                    >
-                      Detection Overlay
-                    </button>
-                  )}
-                </div>
-              )}
-              {selectedAnalysis?.kind === "Image" && (
-                <>
-                  <button
-                    type="button"
-                    className={`button button-small ${drawMode ? "button-primary" : "button-secondary"}`}
-                    onClick={() => setDrawMode((prev) => !prev)}
-                  >
-                    <Crosshair size={14} /> {drawMode ? "Drawing box..." : "Draw bounding box"}
-                  </button>
-                  <button
-                    type="button"
-                    className="button button-secondary button-small"
-                    onClick={() => onRunDetection(selectedAnalysis.id)}
-                    disabled={runningDetection}
-                    title={aiConfigured ? "Run the connected underwater detection model" : "Connect a Roboflow or compatible inference endpoint in backend/.env first"}
-                  >
-                    <ScanEye size={14} /> {runningDetection ? "Detecting objects..." : "Run AI detection"}
-                  </button>
-                </>
-              )}
-            </div>
-          )}
-        </div>
-
-        {!selectedAnalysis ? (
-          <div className="empty-state">
-            <ScanEye size={24} />
-            <strong>No saved analyses to annotate</strong>
-            <span>Start a new detection scan to upload an image directly into this workspace.</span>
-            <button type="button" className="button button-primary button-small" onClick={() => setShowNewScan(true)}>
-              <Plus size={14} /> New detection scan
-            </button>
-          </div>
-        ) : (
-          <>
-            {selectedAnalysis.kind === "Image" ? (
-              <div className="real-compare-wrap">
-                <div
-                  ref={stageRef}
-                  className={`annotation-canvas-stage ${drawMode ? "is-drawing" : ""}`}
-                  onMouseDown={handlePointerDown}
-                  onMouseMove={handlePointerMove}
-                  onMouseUp={handlePointerUp}
-                  onMouseLeave={handlePointerUp}
-                >
-                  <img
-                    src={
-                      viewMode === "enhanced"
-                        ? selectedAnalysis.enhancedUrl
-                        : viewMode === "detection"
-                          ? selectedAnalysis.annotatedUrl || selectedAnalysis.originalUrl
-                          : selectedAnalysis.originalUrl
-                    }
-                    alt={selectedAnalysis.name}
-                    draggable={false}
-                  />
-
-                  {annotations
-                    .filter((a) => a.bboxX !== null && a.bboxY !== null)
-                    .map((ann) => (
-                      <div
-                        key={ann.id}
-                        className={`detect-box ${ann.source === "ai" ? "detect-blue" : ""}`}
-                        style={{
-                          left: `${ann.bboxX}%`,
-                          top: `${ann.bboxY}%`,
-                          width: `${ann.bboxW}%`,
-                          height: `${ann.bboxH}%`,
-                        }}
-                      >
-                        <span>
-                          {ann.label}
-                          {ann.confidence !== null ? ` · ${ann.confidence}%` : ""}
-                        </span>
-                      </div>
-                    ))}
-
-                  {draftBox && (
-                    <div
-                      className="detect-box detect-draft"
-                      style={{
-                        left: `${draftBox.bboxX}%`,
-                        top: `${draftBox.bboxY}%`,
-                        width: `${draftBox.bboxW}%`,
-                        height: `${draftBox.bboxH}%`,
-                      }}
-                    >
-                      <span>New box ({draftBox.bboxW}% × {draftBox.bboxH}%)</span>
-                    </div>
-                  )}
-
-                  <div className="canvas-top-label">
-                    <span className="live-dot" />
-                    {drawMode
-                      ? "DRAG ON IMAGE TO MARK BOUNDING BOX"
-                      : viewMode === "enhanced"
-                        ? "ENHANCED VIEW"
-                        : viewMode === "detection"
-                          ? "DETECTION OVERLAY"
-                          : "ORIGINAL VIEW"}
-                  </div>
-                </div>
-              </div>
-            ) : (
-              <div className="real-compare-wrap">
-                <div className="real-compare-stage">
-                  <video
-                    src={selectedAnalysis.originalUrl}
-                    controls
-                    style={{ width: "100%", height: "100%", objectFit: "contain" }}
-                  />
-                </div>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmit} style={{ marginTop: 18 }}>
-              <div className="annotation-form-grid">
-                <input
-                  className="inline-input"
-                  value={label}
-                  onChange={(e) => setLabel(e.target.value)}
-                  placeholder="Observation label (e.g., Coral bleaching patch, Fishing line)"
-                  disabled={submitting}
-                />
-                <select
-                  className="inline-input"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  disabled={submitting}
-                >
-                  <option value="Marine debris">Marine debris</option>
-                  <option value="Infrastructure">Infrastructure</option>
-                  <option value="Marine life">Marine life</option>
-                  <option value="Water clarity">Water clarity</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
-              <div style={{ padding: "0 18px 12px", display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-                <input
-                  className="inline-input"
-                  style={{ flex: 1, minWidth: 200 }}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Optional location/visibility notes..."
-                  disabled={submitting}
-                />
-                {draftBox && (
-                  <button
-                    type="button"
-                    className="button button-secondary button-small"
-                    onClick={() => setDraftBox(null)}
-                  >
-                    Clear box ({draftBox.bboxW}% × {draftBox.bboxH}%)
-                  </button>
-                )}
-                <button type="submit" className="button button-primary button-small" disabled={submitting}>
-                  <Plus size={14} /> {submitting ? "Saving..." : draftBox ? "Save observation + box" : "Log observation"}
-                </button>
-              </div>
-              {formError && (
-                <p className="field-error-text" style={{ padding: "0 18px", margin: "0 0 10px" }}>
-                  {formError}
-                </p>
-              )}
-            </form>
-
-            <div className="object-list-heading">
-              <h3>Recorded observations &amp; detections</h3>
-              <span className="type-pill">{annotations.length} saved</span>
-            </div>
-            <div className="object-list">
-              {loadingAnnotations ? (
-                <div className="empty-state"><span>Loading annotations...</span></div>
-              ) : annotations.length === 0 ? (
-                <div className="empty-state">
-                  <strong>No observations yet</strong>
-                  <span>Enable “Draw bounding box” above or log a text observation for {selectedAnalysis.name}.</span>
-                </div>
-              ) : (
-                annotations.map((ann, idx) => (
-                  <div className="object-row" key={ann.id}>
-                    <div className={`object-swatch ${ann.source === "ai" ? "blue" : "mint"}`}>{idx + 1}</div>
-                    <div className="object-name">
-                      <strong>{ann.label}</strong>
-                      <span>
-                        {ann.category}
-                        {ann.bboxX !== null ? ` · Box (${ann.bboxX}%, ${ann.bboxY}%, ${ann.bboxW}%×${ann.bboxH}%)` : ""}
-                        {ann.notes ? ` · ${ann.notes}` : ""}
-                      </span>
-                    </div>
-                    <span className="review-tag">
-                      {ann.source === "ai"
-                        ? `AI${ann.confidence !== null ? ` ${ann.confidence}%` : ""}`
-                        : "Manual tag"}
-                    </span>
-                    <button
-                      type="button"
-                      className="row-action danger"
-                      title="Delete observation"
-                      onClick={() => onDeleteAnnotation(selectedAnalysis.id, ann.id)}
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          </>
-        )}
-      </section>
     </>
   );
 }

@@ -1017,16 +1017,13 @@ export default function WorkspacePage() {
             <DetectionPage
               analyses={analyses}
               selectedAnalysisId={selectedAnalysisId}
-              onSelectAnalysis={setSelectedAnalysisId}
               annotations={annotations}
               loadingAnnotations={loadingAnnotations}
               capabilities={capabilities}
               runningDetection={runningDetection}
               latestDetectionResult={latestDetectionResult}
-              onRunDetection={handleRunDetection}
               onAddAnnotation={handleAddAnnotation}
               onDeleteAnnotation={handleDeleteAnnotation}
-              onAnalyze={() => choosePage("Analyze")}
               onUploadDetection={handleDetectionUpload}
               onClearDetection={clearDetectionSelection}
               uploadingDetection={uploadingDetection}

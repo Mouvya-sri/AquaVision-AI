@@ -1534,6 +1534,46 @@
   max-height: 480px;
   object-fit: contain;
 }
+.app-shell .detection-annotated-stage {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid #203b47;
+  border-radius: 10px;
+  background: #071821;
+  user-select: none;
+}
+.app-shell .detection-annotated-stage.is-drawing { cursor: crosshair; }
+.app-shell .detection-annotated-stage img {
+  display: block;
+  max-width: 100%;
+  max-height: 480px;
+  width: auto;
+  height: auto;
+}
+.app-shell .detection-annotation-heading {
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 16px;
+  padding: 0;
+}
+.app-shell .detection-annotation-heading p {
+  margin: 5px 0 0;
+  color: #829cab;
+  font-size: 10px;
+}
+.app-shell .detection-annotation-form { margin-top: 10px; }
+.app-shell .detection-annotation-form .annotation-form-grid { padding: 0; }
+.app-shell .detection-annotation-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.app-shell .detection-annotation-error { margin: 8px 0 0; }
 .app-shell .detection-object-list { margin-top: 18px; }
 .app-shell .detection-object-list > h3 {
   display: flex;
